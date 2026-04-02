@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <title>Python Academy | Редактор кода</title>
+
+    <!-- Telegram WebApp -->
+    <script src="https://telegram.org/js/telegram-web-app.js?56"></script>
+
+    <!-- CodeMirror -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/dracula.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16213e;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0b0;
+            --accent: #667eea;
+            --accent-hover: #764ba2;
+            --success: #38ef7d;
+            --error: #f5576c;
+            --warning: #f093fb;
+            --border: #2a2a3e;
+        }
+
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+        }
+
+        .app-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        /* Шапка */
+        .header {
+            background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-secondary) 100%);
+            border-radius: 20px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-hover), var(--success));
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .logo-icon { font-size: 36px; }
+        .logo-text { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { color: var(--text-secondary); font-size: 13px; }
+
+        /* Навигация по урокам */
+        .lesson-nav {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .lesson-selector {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .lesson-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            background: rgba(102, 126, 234, 0.2);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .nav-btn:hover {
+            background: rgba(102, 126, 234, 0.4);
+            transform: scale(1.02);
+        }
+
+        .lesson-number {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .lesson-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .progress-badge {
+            background: rgba(56, 239, 125, 0.15);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--success);
+        }
+
+        .progress-badge.locked {
+            background: rgba(245, 87, 108, 0.15);
+            color: var(--error);
+        }
+
+        /* Основной контент (2 колонки) */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Карточка задания */
+        .task-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-header h2 { font-size: 16px; font-weight: 600; }
+
+        .card-content { padding: 20px; }
+
+        .task-description {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .task-description code {
+            background: var(--bg-primary);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-family: monospace;
+            color: var(--success);
+        }
+
+        .example-code {
+            background: var(--bg-primary);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 16px;
+            border-left: 3px solid var(--success);
+        }
+
+        .example-code pre {
+            font-family: monospace;
+            font-size: 13px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            color: #4ec9b0;
+        }
+
+        .hint-box {
+            background: rgba(240, 147, 251, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-top: 16px;
+            border-left: 3px solid var(--warning);
+        }
+
+        /* Редактор */
+        .editor-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .editor-toolbar {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .editor-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .btn {
+            padding: 6px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:active { transform: scale(0.97); }
+
+        .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); color: white; }
+        .btn-success { background: linear-gradient(135deg, #11998e, var(--success)); color: white; }
+        .btn-warning { background: linear-gradient(135deg, var(--warning), #f5576c); color: white; }
+        .btn-secondary { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); border: 1px solid var(--border); }
+
+        .CodeMirror { height: 400px; font-size: 14px; }
+
+        /* Вывод */
+        .output-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            margin-top: 20px;
+            overflow: hidden;
+        }
+
+        .output-header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .output-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+
+        .output-content {
+            padding: 20px;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            min-height: 120px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #0a0a0f;
+        }
+
+        .success-text { color: var(--success); }
+        .error-text { color: var(--error); }
+        .warning-text { color: var(--warning); }
+
+        /* Статус */
+        .status-bar {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 6px 14px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            font-size: 11px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        .status-bar.success { background: rgba(17, 153, 142, 0.9); }
+        .status-bar.error { background: rgba(245, 87, 108, 0.9); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-item { animation: fadeIn 0.3s ease; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Шапка -->
+        <div class="header">
+            <div class="logo">
+                <span class="logo-icon">🐍</span>
+                <span class="logo-text">Python Academy</span>
+            </div>
+            <div class="subtitle">Редактор кода с сохранением прогресса</div>
+        </div>
+
+        <!-- Навигация по урокам -->
+        <div class="lesson-nav">
+            <div class="lesson-selector">
+                <div class="lesson-controls">
+                    <button class="nav-btn" id="prevLessonBtn">◀ Предыдущий</button>
+                    <span class="lesson-number" id="lessonNumber">Урок 1</span>
+                    <button class="nav-btn" id="nextLessonBtn">Следующий ▶</button>
+                </div>
+                <div id="progressBadge" class="progress-badge">📝 Не начат</div>
+            </div>
+            <div class="lesson-title" id="lessonTitle">Загрузка...</div>
+        </div>
+
+        <!-- Основной контент -->
+        <div class="main-grid">
+            <!-- Левая панель - Задание -->
+            <div class="task-card">
+                <div class="card-header">
+                    <span>📖</span>
+                    <h2>Задание</h2>
+                </div>
+                <div class="card-content">
+                    <div class="task-description" id="taskDescription"></div>
+                    <div class="example-code" id="exampleBox" style="display: none;">
+                        <div class="example-title">💡 Пример решения</div>
+                        <pre id="exampleCode"></pre>
+                    </div>
+                    <div class="hint-box" id="hintBox" style="display: none;">
+                        <div class="hint-title">🔧 Подсказка</div>
+                        <div id="hintText"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Правая панель - Редактор -->
+            <div class="editor-card">
+                <div class="editor-toolbar">
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" id="checkBtn">✅ Проверить</button>
+                        <button class="btn btn-success" id="saveBtn">💾 Сохранить</button>
+                        <button class="btn btn-secondary" id="resetBtn">🔄 Сброс</button>
+                        <button class="btn btn-secondary" id="copyBtn">📋 Копировать</button>
+                    </div>
+                </div>
+                <textarea id="codeEditor"></textarea>
+            </div>
+        </div>
+
+        <!-- Вывод результатов -->
+        <div class="output-card">
+            <div class="output-header">
+                <div class="output-title">📊 Результат проверки</div>
+                <button class="clear-btn" id="clearBtn" style="background: none; border: none; color: var(--text-secondary); cursor: pointer;">Очистить</button>
+            </div>
+            <div class="output-content" id="output">💡 Напиши код и нажми "Проверить"</div>
+        </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">✨ Готов к работе</div>
+
+    <script>
+        // Инициализация Telegram
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // ========== ДАННЫЕ УРОКОВ ==========
+        const lessons = {
+            1: {
+                title: "Урок 1: Введение в Python",
+                task: "Напиши программу, которая выводит на экран 'Hello, World!'",
+                example: "print('Hello, World!')",
+                hint: "Используй функцию print() для вывода текста",
+                check: (code) => {
+                    if (code.includes('print') && code.includes('Hello')) return true;
+                    return false;
+                }
+            },
+            2: {
+                title: "Урок 2: Переменные",
+                task: "Создай переменную name с твоим именем и выведи 'Привет, {name}!'",
+                example: "name = 'Алексей'\nprint(f'Привет, {name}!')",
+                hint: "Используй f-строки: f'Привет, {name}!'",
+                check: (code) => {
+                    return code.includes('name =') && code.includes('print');
+                }
+            },
+            3: {
+                title: "Урок 3: Арифметика",
+                task: "Вычисли сумму чисел 10 и 5 и выведи результат",
+                example: "a = 10\nb = 5\nprint(f'Сумма: {a + b}')",
+                hint: "Используй оператор + для сложения",
+                check: (code) => {
+                    return code.includes('+') && code.includes('print');
+                }
+            },
+            4: {
+                title: "Урок 4: Условия",
+                task: "Проверь, является ли число 7 четным, и выведи результат",
+                example: "num = 7\nif num % 2 == 0:\n    print('Четное')\nelse:\n    print('Нечетное')",
+                hint: "Используй оператор % для остатка от деления",
+                check: (code) => {
+                    return code.includes('if') && code.includes('else');
+                }
+            },
+            5: {
+                title: "Урок 5: Циклы",
+                task: "Выведи числа от 1 до 5 с помощью цикла for",
+                example: "for i in range(1, 6):\n    print(i)",
+                hint: "Используй range(1, 6)",
+                check: (code) => {
+                    return code.includes('for') && code.includes('range');
+                }
+            },
+            6: {
+                title: "Урок 6: Списки",
+                task: "Создай список из 3 фруктов и выведи его",
+                example: "fruits = ['яблоко', 'банан', 'апельсин']\nprint(fruits)",
+                hint: "Используй квадратные скобки [] для списка",
+                check: (code) => {
+                    return code.includes('[') && code.includes(']') && code.includes('print');
+                }
+            },
+            7: {
+                title: "Урок 7: Функции",
+                task: "Напиши функцию greet(), которая выводит 'Привет, мир!'",
+                example: "def greet():\n    print('Привет, мир!')\n\ngreet()",
+                hint: "Используй def для создания функции",
+                check: (code) => {
+                    return code.includes('def') && code.includes('greet');
+                }
+            },
+            8: {
+                title: "Урок 8: Функции с параметрами",
+                task: "Напиши функцию square(x), которая возвращает квадрат числа",
+                example: "def square(x):\n    return x * x\n\nprint(square(5))",
+                hint: "Используй return для возврата значения",
+                check: (code) => {
+                    return code.includes('def') && code.includes('return');
+                }
+            },
+            9: {
+                title: "Урок 9: Словари",
+                task: "Создай словарь с ключами 'name' и 'age' и выведи его",
+                example: "person = {'name': 'Алексей', 'age': 25}\nprint(person)",
+                hint: "Используй фигурные скобки {} для словаря",
+                check: (code) => {
+                    return code.includes('{') && code.includes('}') && code.includes(':');
+                }
+            },
+            10: {
+                title: "Урок 10: Работа с файлами",
+                task: "Создай файл 'test.txt' и запиши в него 'Hello!'",
+                example: "with open('test.txt', 'w') as f:\n    f.write('Hello!')",
+                hint: "Используй open() и метод write()",
+                check: (code) => {
+                    return code.includes('open') && code.includes('write');
+                }
+            }
+        };
+
+        // ========== СОСТОЯНИЕ ==========
+        let currentLesson = 1;
+        let editor = null;
+        let userProgress = {};
+
+        // Загрузка прогресса из localStorage
+        function loadProgress() {
+            const saved = localStorage.getItem('python_lesson_progress');
+            if (saved) {
+                userProgress = JSON.parse(saved);
+            } else {
+                // Инициализация прогресса
+                for (let i = 1; i <= Object.keys(lessons).length; i++) {
+                    userProgress[i] = { completed: false, code: '' };
+                }
+            }
+        }
+
+        // Сохранение прогресса
+        function saveProgress() {
+            localStorage.setItem('python_lesson_progress', JSON.stringify(userProgress));
+        }
+
+        // Сохранение кода текущего урока
+        function saveCurrentCode() {
+            if (editor) {
+                userProgress[currentLesson].code = editor.getValue();
+                saveProgress();
+            }
+        }
+
+        // Загрузка кода текущего урока
+        function loadCurrentCode() {
+            if (editor && userProgress[currentLesson] && userProgress[currentLesson].code) {
+                editor.setValue(userProgress[currentLesson].code);
+                return true;
+            }
+            return false;
+        }
+
+        // Отметить урок как пройденный
+        function markLessonComplete(lessonId) {
+            userProgress[lessonId].completed = true;
+            saveProgress();
+            updateProgressBadge();
+        }
+
+        // Обновление бейджа прогресса
+        function updateProgressBadge() {
+            const badge = document.getElementById('progressBadge');
+            if (userProgress[currentLesson]?.completed) {
+                badge.innerHTML = '✅ Пройден';
+                badge.className = 'progress-badge';
+            } else if (userProgress[currentLesson]?.code && userProgress[currentLesson].code.trim() !== '') {
+                badge.innerHTML = '📝 В процессе';
+                badge.className = 'progress-badge';
+            } else {
+                badge.innerHTML = '📝 Не начат';
+                badge.className = 'progress-badge';
+            }
+        }
+
+        // Загрузка урока
+        function loadLesson(lessonId) {
+            const lesson = lessons[lessonId];
+            if (!lesson) return;
+
+            currentLesson = lessonId;
+
+            // Обновляем UI
+            document.getElementById('lessonNumber').innerHTML = `Урок ${lessonId}`;
+            document.getElementById('lessonTitle').innerHTML = lesson.title;
+            document.getElementById('taskDescription').innerHTML = lesson.task.replace(/\n/g, '<br>');
+
+            // Пример кода
+            const exampleBox = document.getElementById('exampleBox');
+            const exampleCode = document.getElementById('exampleCode');
+            if (lesson.example) {
+                exampleBox.style.display = 'block';
+                exampleCode.innerHTML = lesson.example;
+            } else {
+                exampleBox.style.display = 'none';
+            }
+
+            // Подсказка
+            const hintBox = document.getElementById('hintBox');
+            const hintText = document.getElementById('hintText');
+            if (lesson.hint) {
+                hintBox.style.display = 'block';
+                hintText.innerHTML = lesson.hint;
+            } else {
+                hintBox.style.display = 'none';
+            }
+
+            // Загружаем сохраненный код
+            if (!loadCurrentCode()) {
+                // Код по умолчанию
+                const defaultCode = `# ${lesson.title}\n# Задание: ${lesson.task}\n\n# Напиши свой код здесь:\n\n`;
+                editor.setValue(defaultCode);
+            }
+
+            updateProgressBadge();
+        }
+
+        // Проверка кода
+        function checkCode() {
+            const code = editor.getValue();
+            const lesson = lessons[currentLesson];
+            const results = [];
+
+            results.push({ type: 'header', text: '📊 Результат проверки\n' });
+
+            // Базовые проверки синтаксиса
+            let parentheses = 0, brackets = 0, braces = 0;
+            for (let char of code) {
+                if (char === '(') parentheses++;
+                if (char === ')') parentheses--;
+                if (char === '[') brackets++;
+                if (char === ']') brackets--;
+                if (char === '{') braces++;
+                if (char === '}') braces--;
+            }
+
+            if (parentheses !== 0) results.push({ type: 'error', text: '❌ Не закрыты круглые скобки ()' });
+            else results.push({ type: 'success', text: '✅ Скобки () в порядке' });
+
+            if (brackets !== 0) results.push({ type: 'error', text: '❌ Не закрыты квадратные скобки []' });
+            else results.push({ type: 'success', text: '✅ Скобки [] в порядке' });
+
+            // Проверка задания
+            results.push({ type: 'separator', text: '\n━━━━━━━━━━━━━━━━━━━━━━\n' });
+            results.push({ type: 'section', text: '📝 Проверка задания' });
+
+            const taskCompleted = lesson.check(code);
+
+            if (taskCompleted) {
+                results.push({ type: 'success', text: '✅ Задание выполнено верно!' });
+                if (!userProgress[currentLesson].completed) {
+                    markLessonComplete(currentLesson);
+                    results.push({ type: 'success', text: '🎉 Урок пройден! Переходи к следующему' });
+                }
+            } else {
+                results.push({ type: 'error', text: '❌ Задание выполнено неверно' });
+                results.push({ type: 'info', text: `💡 ${lesson.hint || 'Попробуй еще раз, посмотри на пример'}` });
+            }
+
+            // Дополнительные проверки
+            results.push({ type: 'separator', text: '\n━━━━━━━━━━━━━━━━━━━━━━\n' });
+            results.push({ type: 'section', text: '💡 Советы' });
+
+            if (!code.includes('print')) {
+                results.push({ type: 'warning', text: '⚠️ Используй print() для вывода результата' });
+            } else {
+                results.push({ type: 'success', text: '✅ Использование print()' });
+            }
+
+            if (code.includes('#')) {
+                const comments = code.split('\n').filter(l => l.trim().startsWith('#')).length;
+                results.push({ type: 'info', text: `💬 Комментариев: ${comments}` });
+            }
+
+            results.push({ type: 'separator', text: '\n━━━━━━━━━━━━━━━━━━━━━━\n' });
+            results.push({ type: 'footer', text: '📤 Скопируй код и отправь в Telegram бота для полной проверки!' });
+
+            displayResults(results);
+            showStatus(taskCompleted ? '✅ Задание выполнено!' : '❌ Попробуй еще раз', taskCompleted ? 'success' : 'error');
+        }
+
+        // Отображение результатов
+        function displayResults(results) {
+            let html = '';
+            for (const item of results) {
+                switch (item.type) {
+                    case 'header':
+                        html += `<div style="font-size: 16px; font-weight: bold; margin-bottom: 12px;">${item.text}</div>`;
+                        break;
+                    case 'section':
+                        html += `<div style="font-size: 14px; font-weight: bold; margin-top: 8px; margin-bottom: 8px; color: #667eea;">${item.text}</div>`;
+                        break;
+                    case 'success':
+                        html += `<div class="result-item" style="color: #38ef7d; margin: 4px 0;">${item.text}</div>`;
+                        break;
+                    case 'error':
+                        html += `<div class="result-item" style="color: #f5576c; margin: 4px 0;">${item.text}</div>`;
+                        break;
+                    case 'warning':
+                        html += `<div class="result-item" style="color: #f093fb; margin: 4px 0;">${item.text}</div>`;
+                        break;
+                    case 'info':
+                        html += `<div class="result-item" style="color: #a0a0b0; margin: 4px 0;">${item.text}</div>`;
+                        break;
+                    case 'separator':
+                        html += `<div style="color: #2a2a3e; margin: 8px 0;">${item.text}</div>`;
+                        break;
+                    case 'footer':
+                        html += `<div style="margin-top: 12px; padding: 10px; background: rgba(102, 126, 234, 0.1); border-radius: 8px;">${item.text}</div>`;
+                        break;
+                }
+            }
+            document.getElementById('output').innerHTML = html;
+        }
+
+        // Сохранение кода
+        function saveCode() {
+            saveCurrentCode();
+            showStatus('💾 Код сохранен для урока ' + currentLesson, 'success');
+            updateProgressBadge();
+        }
+
+        // Сброс кода
+        function resetCode() {
+            const lesson = lessons[currentLesson];
+            if (confirm('Сбросить код к примеру?')) {
+                if (lesson.example) {
+                    editor.setValue(lesson.example);
+                } else {
+                    editor.setValue(`# ${lesson.title}\n# Задание: ${lesson.task}\n\n# Напиши свой код здесь:`);
+                }
+                userProgress[currentLesson].code = editor.getValue();
+                saveProgress();
+                showStatus('🔄 Код сброшен к примеру', 'success');
+                updateProgressBadge();
+            }
+        }
+
+        // Копирование кода
+        function copyCode() {
+            const code = editor.getValue();
+            navigator.clipboard.writeText(code);
+            showStatus('📋 Код скопирован', 'success');
+        }
+
+        // Очистка вывода
+        function clearOutput() {
+            document.getElementById('output').innerHTML = '✨ Вывод очищен. Нажми "Проверить" для анализа кода.';
+            showStatus('🧹 Вывод очищен', 'success');
+        }
+
+        // Следующий урок
+        function nextLesson() {
+            const maxLesson = Object.keys(lessons).length;
+            if (currentLesson < maxLesson) {
+                saveCurrentCode();
+                loadLesson(currentLesson + 1);
+                showStatus(`➡️ Переход к уроку ${currentLesson + 1}`, 'success');
+            } else {
+                showStatus('🎉 Поздравляю! Ты прошел все уроки!', 'success');
+            }
+        }
+
+        // Предыдущий урок
+        function prevLesson() {
+            if (currentLesson > 1) {
+                saveCurrentCode();
+                loadLesson(currentLesson - 1);
+                showStatus(`⬅️ Возврат к уроку ${currentLesson - 1}`, 'success');
+            }
+        }
+
+        // Показ статуса
+        function showStatus(message, type) {
+            const statusBar = document.getElementById('statusBar');
+            statusBar.textContent = message;
+            statusBar.className = 'status-bar';
+            if (type === 'success') statusBar.classList.add('success');
+            if (type === 'error') statusBar.classList.add('error');
+            statusBar.style.opacity = '1';
+            setTimeout(() => {
+                statusBar.style.opacity = '0';
+                setTimeout(() => {
+                    if (statusBar.textContent === message) {
+                        statusBar.textContent = '✨ Готов к работе';
+                        statusBar.classList.remove('success', 'error');
+                        statusBar.style.opacity = '1';
+                    }
+                }, 300);
+            }, 2000);
+        }
+
+        // Инициализация редактора
+        editor = CodeMirror.fromTextArea(document.getElementById('codeEditor'), {
+            mode: 'python',
+            theme: 'dracula',
+            lineNumbers: true,
+            indentUnit: 4,
+            tabSize: 4,
+            lineWrapping: true,
+            autoCloseBrackets: true,
+            matchBrackets: true,
+            extraKeys: {
+                "Ctrl-S": function(cm) { saveCode(); return false; }
+            }
+        });
+
+        // Назначение обработчиков
+        document.getElementById('checkBtn').addEventListener('click', checkCode);
+        document.getElementById('saveBtn').addEventListener('click', saveCode);
+        document.getElementById('resetBtn').addEventListener('click', resetCode);
+        document.getElementById('copyBtn').addEventListener('click', copyCode);
+        document.getElementById('clearBtn').addEventListener('click', clearOutput);
+        document.getElementById('prevLessonBtn').addEventListener('click', prevLesson);
+        document.getElementById('nextLessonBtn').addEventListener('click', nextLesson);
+
+        // Загрузка прогресса и первого урока
+        loadProgress();
+        loadLesson(1);
+
+        // Сохранение при закрытии
+        window.addEventListener('beforeunload', () => {
+            saveCurrentCode();
+        });
+    </script>
+</body>
+</html>
